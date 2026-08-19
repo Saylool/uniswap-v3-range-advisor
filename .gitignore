@@ -7,3 +7,6 @@ out
 cache
 broadcast
 demo/base-sepolia.local.json
+.env.deploy.local
+.vercel
+.env*

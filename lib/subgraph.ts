@@ -76,21 +76,17 @@ export const SUBGRAPH_TIMEOUT_MS = 10_000;
 /**
  * Wall-clock ceiling for the whole subgraph phase.
  *
- * Hour data is fetched as bounded-concurrent time windows (see
- * fetchPoolHourData), avoiding both a long cursor chain and an unbounded
- * gateway burst. A longer ceiling would therefore only delay the handover to
- * the fallback without ever rescuing a slow subgraph, which on a short
- * serverless budget is the worst trade: it burns the budget and still shows
- * nothing.
+ * Sized against MEASURED production behaviour, not local timings. With
+ * MAX_SUBGRAPH_WINDOW_CONCURRENCY = 3, a 365-day request is 13 windows in
+ * ceil(13/3) = 5 sequential rounds, and each round is materially slower from a
+ * Vercel function than from a laptop. At 25s the first production deploy
+ * exhausted the budget mid-run and correctly refused with INCOMPLETE_SERIES,
+ * naming 125 missing days — the gate working, but on a self-inflicted cause.
  *
- * SIZED FROM MEASUREMENT, not from a guess. Against the live gateway a single
- * 30-day window takes ~1.6-2.1s. The previous all-at-once 13-window burst
- * was faster when healthy but caused upstream timeouts for active ETH/USDC.
- * A 25s budget gives the bounded worker queue time to clear healthy windows
- * while still reserving room for cursor escalation and staying under a
- * configured serverless maxDuration.
+ * 50s leaves room for those 5 rounds plus the cursor escalation reserve, and
+ * still sits well inside the route's maxDuration.
  */
-export const SUBGRAPH_PHASE_BUDGET_MS = 25_000;
+export const SUBGRAPH_PHASE_BUDGET_MS = 50_000;
 
 /**
  * Window size for the bounded-parallel fetch. 30 days = 720 hourly rows,

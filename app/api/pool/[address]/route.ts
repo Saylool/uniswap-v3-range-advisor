@@ -24,7 +24,7 @@ export const runtime = "nodejs";
  * turning a clean, diagnosable error into an opaque platform timeout.
  * Available maximums vary by plan; lower this if your plan caps below it.
  */
-export const maxDuration = 60;
+export const maxDuration = 120;
 // We manage freshness with the CDN Cache-Control header below, not with Next's
 // route cache — Next does not cache POST fetches in its Data Cache, and every
 // subgraph call is a POST, so there would be nothing to reuse.

@@ -5,7 +5,7 @@ import { isValidAddress, normalizeAddress } from "@/lib/pipeline";
 import { DataLayerError, type DataErrorCode } from "@/lib/subgraph";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 export const dynamic = "force-dynamic";
 
 const NO_CACHE = "no-store, max-age=0";
