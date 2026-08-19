@@ -1,0 +1,18 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+solc_version = "0.8.24"
+evm_version = "paris"
+
+# The deployment script may read the public configuration and replace the
+# public-only manifest after an explicitly requested broadcast. No secret is
+# ever persisted there.
+fs_permissions = [{ access = "read-write", path = "./demo" }]
+
+[rpc_endpoints]
+# The literal endpoint is intentionally absent from source control. Foundry
+# resolves this only from BASE_SEPOLIA_RPC_URL in the process environment.
+base_sepolia = "${BASE_SEPOLIA_RPC_URL}"

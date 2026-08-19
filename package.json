@@ -1,0 +1,33 @@
+{
+  "name": "uniswap-v3-range-advisor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only Uniswap v3 LP range advisor — data layer",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "fixtures": "tsx scripts/fixtures.ts",
+    "offline": "tsx scripts/offline-checks.mts",
+    "rehearse": "tsx scripts/rehearse-sanity.ts",
+    "verify": "npm run typecheck && npm run fixtures && npm run offline",
+    "sanity": "tsx scripts/sanity-check.ts",
+    "demo:base-sepolia": "tsx scripts/base-sepolia-demo.ts",
+    "demo:test": "tsx scripts/base-sepolia-demo-tests.ts && forge test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "19.2.18",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules
+.next
+.env
+.env.local
+*.tsbuildinfo
+out
+cache
+broadcast
+demo/base-sepolia.local.json
