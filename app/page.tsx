@@ -70,6 +70,55 @@ function formatNumber(value: number, digits = 6): string {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: digits }).format(value);
 }
 
+/**
+ * Human-readable price orientation, applied at RENDER TIME ONLY.
+ *
+ * Everything below the UI speaks one canonical convention: token1 per token0.
+ * For the ETH/USDC pool that is ~0.00052 WETH per USDC, which is correct but
+ * unreadable. A reader wants "1,921.91 USDC per WETH".
+ *
+ * We flip only when token0 is a USD stablecoin and token1 is not, so the
+ * displayed number is the one a person quotes. No other layer is affected.
+ */
+const USD_STABLES = new Set(["USDC", "USDT", "DAI", "USDS", "TUSD", "FRAX", "LUSD", "USDE", "PYUSD"]);
+
+interface PriceDisplay {
+  inverted: boolean;
+  /** e.g. "USDC per WETH" */
+  label: string;
+  format(canonical: number): string;
+  /** Bounds in display orientation. SWAPPED when inverted — 1/upper is the new lower. */
+  bounds(lower: number, upper: number): { lower: string; upper: string };
+}
+
+function makePriceDisplay(pool: AdviceView["pool"]): PriceDisplay {
+  const s0 = pool.token0.symbol.toUpperCase();
+  const s1 = pool.token1.symbol.toUpperCase();
+  const inverted = USD_STABLES.has(s0) && !USD_STABLES.has(s1);
+
+  const label = inverted
+    ? `${pool.token0.symbol} per ${pool.token1.symbol}`
+    : `${pool.token1.symbol} per ${pool.token0.symbol}`;
+
+  const show = (canonical: number): number => (inverted ? 1 / canonical : canonical);
+  const format = (canonical: number): string => {
+    const v = show(canonical);
+    return formatNumber(v, v >= 1 ? 2 : 6);
+  };
+
+  return {
+    inverted,
+    label,
+    format,
+    bounds: (lower, upper) =>
+      // x -> 1/x reverses order, so the inverted upper bound comes from the
+      // canonical LOWER one. Getting this wrong renders lower > upper.
+      inverted
+        ? { lower: format(upper), upper: format(lower) }
+        : { lower: format(lower), upper: format(upper) },
+  };
+}
+
 function formatPercent(value: number | null, digits = 1): string {
   return value === null ? "Bilinmiyor" : `${(value * 100).toFixed(digits)}%`;
 }
@@ -86,7 +135,9 @@ function isApiError(value: AdviceResponse | ApiError): value is ApiError {
 
 function AdviceContent({ result }: { result: AdviceResponse }): React.ReactNode {
   const { pool } = result;
-  const priceLabel = `${pool.token1.symbol} / ${pool.token0.symbol}`;
+  const display = makePriceDisplay(pool);
+  const priceLabel = display.label;
+  const canonicalLabel = `${pool.token1.symbol} / ${pool.token0.symbol}`;
   return (
     <>
       {result.status === "unavailable" && (
@@ -99,7 +150,7 @@ function AdviceContent({ result }: { result: AdviceResponse }): React.ReactNode 
         <article className="card"><span>Token çifti</span><strong>{pool.token0.symbol} / {pool.token1.symbol}</strong><small>{pool.token0.decimals} / {pool.token1.decimals} decimals</small></article>
         <article className="card"><span>Fee tier</span><strong>{(pool.feeTier / 10_000).toFixed(2)}%</strong><small>tick spacing {pool.tickSpacing}</small></article>
         <article className="card"><span>Veri kaynağı</span><strong>{result.dataQuality.source}</strong><small>{result.dataQuality.realHours} gerçek / {result.dataQuality.syntheticHours} synthetic saat</small></article>
-        <article className="card"><span>Son gerçek fiyat</span><strong>{result.latestPrice === null ? "Bilinmiyor" : formatNumber(result.latestPrice.price)}</strong><small>{priceLabel} · {formatTimestamp(result.latestPrice?.timestamp)}</small></article>
+        <article className="card"><span>Son gerçek fiyat</span><strong>{result.latestPrice === null ? "Bilinmiyor" : display.format(result.latestPrice.price)}</strong><small>{priceLabel} · {formatTimestamp(result.latestPrice?.timestamp)}</small></article>
       </section>
 
       {(result.dataQuality.source === "fallback" || result.dataQuality.repairedRows > 0 || result.dataQuality.droppedRows > 0) && (
@@ -120,13 +171,13 @@ function AdviceContent({ result }: { result: AdviceResponse }): React.ReactNode 
           </section>
 
           <section className="ranges-section">
-            <div className="section-heading"><div><p className="eyebrow">9 ADAY ARALIK</p><h2>Snapped Uniswap v3 tick ranges</h2></div><p>Fiyatlar USD varsayımı olmadan <strong>{priceLabel}</strong> olarak gösterilir.</p></div>
+            <div className="section-heading"><div><p className="eyebrow">9 ADAY ARALIK</p><h2>Snapped Uniswap v3 tick ranges</h2></div><p>Fiyatlar okunabilirlik için <strong>{priceLabel}</strong> olarak gösterilir{display.inverted ? ` (kanonik ${canonicalLabel} değerinin tersi)` : ""}. Tick değerleri her zaman kanoniktir.</p></div>
             <div className="range-grid">
               {result.bands.map(({ range, backtest }) => (
                 <article className="range-card" key={range.rank}>
                   <div className="range-top"><span>#{range.rank}</span><strong>{range.horizonDays} gün · %{Math.round(range.confidence * 100)}</strong></div>
                   <p className="bound-label">Snapped fiyat aralığı ({priceLabel})</p>
-                  <p className="bounds">{formatNumber(range.snappedPrices.lower)} <span>—</span> {formatNumber(range.snappedPrices.upper)}</p>
+                  <p className="bounds">{display.bounds(range.snappedPrices.lower, range.snappedPrices.upper).lower} <span>—</span> {display.bounds(range.snappedPrices.lower, range.snappedPrices.upper).upper}</p>
                   <p className="ticks">ticks {range.snappedTicks.lower} → {range.snappedTicks.upper}</p>
                   {range.warnings.length > 0 && <p className="micro warning-text">{range.warnings.join(" · ")}</p>}
                   <dl className="metrics">
